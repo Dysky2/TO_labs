@@ -41,3 +41,6 @@ build/
 ### Materiały laboratoryjne (nie wrzucać do repo) ###
 Lab_4 (1).pdf
 *.pdf
+
+### Źródło diagramu UML (w repo tylko png) ###
+*.puml
