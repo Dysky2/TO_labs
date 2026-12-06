@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4 – ściąga do oddania</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1c2330; --muted:#5b6678; --line:#e1e5ec;
+    --accent:#c0392b; --accent-soft:#fdecea; --code-bg:#f0f2f6; --ok:#1e7e46; --warn:#b26a00;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14171c; --card:#1c2027; --text:#e6e9ef; --muted:#9aa5b8; --line:#2c323d;
+      --accent:#ff7a6b; --accent-soft:#2b1c1b; --code-bg:#242933; --ok:#5fd18a; --warn:#f0b35a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:28px 16px 8px;max-width:980px;margin:0 auto}
+  header h1{margin:0 0 4px;font-size:1.8rem}
+  header p{margin:0;color:var(--muted)}
+  nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  nav .in{max-width:980px;margin:0 auto;padding:8px 16px;display:flex;gap:6px;flex-wrap:wrap}
+  nav a{color:var(--text);text-decoration:none;font-size:.85rem;padding:4px 10px;border-radius:99px;
+        border:1px solid var(--line);background:var(--card)}
+  nav a:hover{border-color:var(--accent);color:var(--accent)}
+  main{max-width:980px;margin:0 auto;padding:8px 16px 60px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+          padding:20px 22px;margin:18px 0}
+  h2{margin:0 0 12px;font-size:1.3rem}
+  h2 .n{display:inline-block;min-width:1.8em;height:1.8em;line-height:1.8em;text-align:center;
+        border-radius:99px;background:var(--accent);color:#fff;font-size:.85rem;margin-right:8px}
+  h3{margin:18px 0 6px;font-size:1.05rem}
+  p{margin:8px 0}
+  code{font:.88em/1.4 ui-monospace,Consolas,monospace;background:var(--code-bg);
+       padding:1px 6px;border-radius:5px}
+  pre{background:var(--code-bg);padding:12px 14px;border-radius:8px;overflow-x:auto;margin:10px 0}
+  pre code{background:none;padding:0}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.95rem}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+  td.ln{white-space:nowrap;font-family:ui-monospace,Consolas,monospace;color:var(--accent);font-weight:600}
+  .file{font:.85rem ui-monospace,Consolas,monospace;color:var(--muted)}
+  .tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;
+       background:var(--accent-soft);color:var(--accent);font-weight:600;margin-left:6px}
+  ol.steps{padding-left:1.3em} ol.steps li{margin:8px 0}
+  details{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--bg)}
+  summary{cursor:pointer;padding:10px 14px;font-weight:600}
+  details .a{padding:0 14px 12px;color:var(--text)}
+  .warn li::marker{color:var(--warn)}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;
+           border-radius:0 8px 8px 0;margin:12px 0}
+  img.uml{max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+  @media (max-width:600px){section{padding:16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Lab 4 – ściąga do oddania</h1>
+  <p>Symulacja dysponowania sił i środków PSP w Krakowie · Stan, Strategia, Obserwator, Iterator</p>
+  <p class="file">Ścieżki względem <code>src/main/java/com/dysky/</code></p>
+</header>
+
+<nav><div class="in">
+  <a href="#idea">1. Idea</a>
+  <a href="#flow">2. Przepływ</a>
+  <a href="#dist">3. distanceTo</a>
+  <a href="#iter">4. Iterator</a>
+  <a href="#patterns">5. Wzorce</a>
+  <a href="#solid">6. SOLID</a>
+  <a href="#qa">7. Pytania</a>
+  <a href="#weak">8. Słabe punkty</a>
+  <a href="#demo">9. Demo</a>
+</div></nav>
+
+<main>
+
+<section id="idea">
+  <h2><span class="n">1</span>Co robi program</h2>
+  <p><code>Main</code> losuje zdarzenia, <code>SKKM</code> powiadamia o nich jednostki od najbliższej,
+  a każda jednostka wysyła wolne samochody. Samochody jadą, działają i wracają jako osobne wątki.</p>
+  <table>
+    <tr><th>Wymaganie z PDF</th><th>Gdzie w kodzie</th></tr>
+    <tr><td>10 jednostek po 5 samochodów</td><td><code>Main.java:25-34</code>, <code>FireUnit.java:11,20-22</code></td></tr>
+    <tr><td>70% MZ / 30% PZ</td><td><code>IncidentGenerator.java:22</code></td></tr>
+    <tr><td>PZ = 3 samochody, MZ = 2</td><td><code>IncidentType.java</code> (<code>PZ(3)</code>, <code>MZ(2)</code>)</td></tr>
+    <tr><td>AF 5% po dojeździe</td><td><code>IncidentGenerator.java:23</code>, <code>Incident.java:21-26</code></td></tr>
+    <tr><td>Dojazd 0–3 s, działania 5–25 s, powrót 0–3 s</td><td><code>RandomTime</code> + <code>EnRouteState</code>, <code>AtSceneState</code>, <code>ReturningState</code></td></tr>
+    <tr><td>Prostokąt (50.1545…, 19.6882…) – (49.9585…, 20.0247…)</td><td><code>Main.java:46-47</code></td></tr>
+  </table>
+</section>
+
+<section id="flow">
+  <h2><span class="n">2</span>Przepływ jednego zdarzenia</h2>
+  <ol class="steps">
+    <li><b>Losowanie</b> – <code>IncidentGenerator.next()</code> <span class="file">simulation/IncidentGenerator.java:21-25</span><br>
+        linia 22: typ (70% MZ), linia 23: flaga AF (5%), linia 24: punkt z prostokąta.</li>
+    <li><b>Zgłoszenie</b> – <code>SKKM.report()</code> <span class="file">simulation/SKKM.java:37-46</span><br>
+        linia 39: kolejność jednostek od strategii; linie 40-42: pętla powiadamiająca, dopóki <code>needsMoreVehicles()</code>.</li>
+    <li><b>Jednostka</b> – <code>FireUnit.update()</code> <span class="file">model/FireUnit.java:27-36</span><br>
+        linia 32: <code>v.dispatch(incident)</code>; linia 33: <code>incident.vehicleSent()</code>.</li>
+    <li><b>Samochód</b> – <code>Vehicle.dispatch()</code> <span class="file">model/Vehicle.java:30-38</span><br>
+        linia 31: tylko gdy wolny; linia 35: stan <code>EnRouteState</code>; linia 36: start wątku.</li>
+    <li><b>Wątek</b> – <code>Vehicle.drive()</code> <span class="file">model/Vehicle.java:40-48</span><br>
+        pętla <code>execute()</code> aż samochód znów będzie wolny (patrz sekcja 5, Stan).</li>
+  </ol>
+<pre><code>SKKM.report(incident)
+  └─ strategy.order()                → Iterator&lt;FireUnit&gt; (od najbliższej)
+  └─ notifyObserver(unit, incident)  → FireUnit.update()
+        └─ Vehicle.dispatch()        → wątek: EnRoute → AtScene → Returning → Free</code></pre>
+</section>
+
+<section id="dist">
+  <h2><span class="n">3</span>distanceTo <span class="tag">haversine</span></h2>
+  <p class="file">model/Coordinates.java:7-15</p>
+  <p>Odległość <b>po powierzchni kuli</b> w km. Zwykłe Pitagorasa na stopniach dałoby błąd, bo stopień długości
+  geograficznej jest krótszy niż stopień szerokości.</p>
+  <table>
+    <tr><th>Linia</th><th>Co robi</th></tr>
+    <tr><td class="ln">8</td><td><code>r = 6371.0</code> – promień Ziemi w km</td></tr>
+    <tr><td class="ln">9</td><td><code>dLat</code> – różnica szerokości w radianach</td></tr>
+    <tr><td class="ln">10</td><td><code>dLon</code> – różnica długości w radianach</td></tr>
+    <tr><td class="ln">11-13</td><td><code>a = sin²(dLat/2) + cos(lat1)·cos(lat2)·sin²(dLon/2)</code></td></tr>
+    <tr><td class="ln">14</td><td><code>2·r·asin(√a)</code> – wynik w km</td></tr>
+  </table>
+  <p><code>this</code> to punkt A, <code>other</code> to punkt B. Metodę woła <code>NearestUnitIterator</code>
+  (linia 16) z punktem zdarzenia jako argumentem. Dla Krakowa wynik jest dokładny do metrów.</p>
+</section>
+
+<section id="iter">
+  <h2><span class="n">4</span>Iterator</h2>
+
+  <h3>Aggregate – <code>UnitCollection</code> <span class="file">model/UnitCollection.java</span></h3>
+  <table>
+    <tr><th>Linia</th><th>Co robi</th></tr>
+    <tr><td class="ln">8</td><td><code>implements Iterable&lt;FireUnit&gt;</code> – działa <code>for (FireUnit u : units)</code> (np. <code>SKKM.java:27</code>)</td></tr>
+    <tr><td class="ln">16-19</td><td><code>iterator()</code> – zwykły iterator po wszystkich jednostkach</td></tr>
+    <tr><td class="ln">22-24</td><td><code>nearestFirst(point)</code> – tworzy <code>new NearestUnitIterator(units, point)</code> (w UML: <code>&lt;&lt;create&gt;&gt;</code>)</td></tr>
+  </table>
+
+  <h3>ConcreteIterator – <code>NearestUnitIterator</code> <span class="file">model/NearestUnitIterator.java</span></h3>
+  <table>
+    <tr><th>Linia</th><th>Co robi</th></tr>
+    <tr><td class="ln">10</td><td><code>implements Iterator&lt;FireUnit&gt;</code></td></tr>
+    <tr><td class="ln">15</td><td><b>kopia</b> listy, żeby nie zmieniać oryginału w <code>UnitCollection</code></td></tr>
+    <tr><td class="ln">16</td><td>sortowanie rosnąco po <code>distanceTo(point)</code></td></tr>
+    <tr><td class="ln">20-22</td><td><code>hasNext()</code> → <code>index &lt; sorted.size()</code></td></tr>
+    <tr><td class="ln">25-30</td><td><code>next()</code> – brak elementów → <code>NoSuchElementException</code> (linia 27), inaczej <code>sorted.get(index++)</code></td></tr>
+  </table>
+
+  <div class="callout"><b>Użycie:</b> <code>NearestUnitStrategy.java:13</code> zwraca ten iterator, a
+  <code>SKKM.java:40-42</code> go konsumuje. <code>SKKM</code> nie wie, że jednostki są posortowane po
+  odległości – widzi tylko <code>Iterator</code>. Na tym polega ten wzorzec.</div>
+</section>
+
+<section id="patterns">
+  <h2><span class="n">5</span>Wzorce: gdzie i dlaczego</h2>
+
+  <h3>Stan <span class="file">state/</span></h3>
+  <p>Cykl: <code>Free → EnRoute → AtScene → Returning → Free</code>. Interfejs <code>VehicleState</code>:
+  <code>getName()</code>, <code>isFree()</code>, <code>execute(vehicle)</code>. Kontekstem jest <code>Vehicle.setState()</code>
+  (<code>Vehicle.java:50-56</code>).</p>
+  <table>
+    <tr><th>Plik : linie</th><th>Zachowanie</th></tr>
+    <tr><td class="ln">EnRouteState.java:15-20</td><td>czeka 0–3 s (15), <code>incident.arrive()</code> (16); AF → <code>Returning</code> (17), inaczej <code>AtScene</code> (19)</td></tr>
+    <tr><td class="ln">AtSceneState.java:15-16</td><td>czeka 5–25 s → <code>Returning</code></td></tr>
+    <tr><td class="ln">ReturningState.java:15-16</td><td>czeka 0–3 s → <code>Free</code></td></tr>
+  </table>
+  <p>Tylko <code>FreeState</code> ma <code>isFree() == true</code> – stąd reguła „tylko wolne jadą" (<code>Vehicle.java:31</code>).</p>
+
+  <h3>Strategia <span class="tag">dwa miejsca</span></h3>
+  <table>
+    <tr><th>Co</th><th>Gdzie</th></tr>
+    <tr><td>Kolejność jednostek</td><td><code>DispatchStrategy.java:10-12</code>, implementacja <code>NearestUnitStrategy.java:12-14</code></td></tr>
+    <tr><td>Kontekst</td><td><code>SKKM</code>: pole <code>strategy</code> (linia 22), <code>setStrategy()</code> (32-34)</td></tr>
+    <tr><td>Czasy</td><td><code>TimeStrategy</code> + <code>RandomTime.java:16-19</code>; parametry (0–3, 5–25) wstrzykuje <code>Main</code> (zaraz przed jednostkami, ok. linii 25-26)</td></tr>
+  </table>
+
+  <h3>Obserwator <span class="tag">dwa układy</span></h3>
+  <p><b>1) <code>SKKM</code> (podmiot) → <code>FireUnit</code> (obserwatorzy)</b> – zgodnie z treścią zadania.</p>
+  <table>
+    <tr><th>Linie</th><th>Co robi</th></tr>
+    <tr><td class="ln">SKKM.java:19</td><td><code>implements Subject&lt;Incident&gt;</code></td></tr>
+    <tr><td class="ln">SKKM.java:27-29</td><td>konstruktor rejestruje wszystkie jednostki jako obserwatorów</td></tr>
+    <tr><td class="ln">SKKM.java:54-55</td><td><code>notifyObserver</code> – powiadamia jednego</td></tr>
+    <tr><td class="ln">SKKM.java:57-62</td><td><code>notifyAllObservers</code> – wszystkich (w kodzie nieużywane, jest zgodnie z diagramem z PDF)</td></tr>
+    <tr><td class="ln">FireUnit.java:10, 27-36</td><td><code>implements Observer&lt;Incident&gt;</code>; <code>update()</code> wysyła wolne samochody</td></tr>
+  </table>
+  <p><b>2) <code>Vehicle</code> (podmiot) → <code>ConsoleLogger</code></b> – <code>Vehicle.java:14</code> implementuje <code>Subject&lt;Vehicle&gt;</code>,
+  <code>setState</code> woła <code>notifyAllObservers(this)</code> (linia 55). Logger drukuje zmiany (<code>ConsoleLogger.java:9-13</code>).</p>
+
+  <h3>Iterator</h3>
+  <p>Patrz sekcja 4.</p>
+
+  <h3>Diagram UML</h3>
+  <img class="uml" src="diagram_uml.png" alt="Diagram klas UML">
+</section>
+
+<section id="solid">
+  <h2><span class="n">6</span>SOLID</h2>
+  <table>
+    <tr><th>Zasada</th><th>Jak jest spełniona</th></tr>
+    <tr><td><b>S</b></td><td><code>Vehicle</code> trzyma stan, <code>FireUnit</code> wysyła samochody, <code>SKKM</code> przyjmuje zgłoszenia, <code>IncidentGenerator</code> losuje</td></tr>
+    <tr><td><b>O</b></td><td>nowy stan, strategia lub obserwator nie wymaga zmian w <code>SKKM</code> ani <code>Vehicle</code></td></tr>
+    <tr><td><b>L</b></td><td>konkretne stany i strategie są wymienne za interfejsami</td></tr>
+    <tr><td><b>I</b></td><td>małe interfejsy: <code>Observer</code>, <code>TimeStrategy</code>, <code>DispatchStrategy</code></td></tr>
+    <tr><td><b>D</b></td><td><code>SKKM</code> zależy od <code>DispatchStrategy</code>, <code>Vehicle</code> od <code>TimeStrategy</code>; wstrzykuje je <code>Main</code></td></tr>
+  </table>
+</section>
+
+<section id="qa">
+  <h2><span class="n">7</span>Prawdopodobne pytania prowadzącego</h2>
+
+  <details><summary>Jak sprawdzasz, że samochód jest wolny?</summary>
+    <div class="a"><code>Vehicle.dispatch</code> jest <code>synchronized</code> i sprawdza <code>state.isFree()</code> (linia 31).
+    Dwa wątki nie mogą zająć tego samego samochodu.</div></details>
+
+  <details><summary>Jak liczysz najbliższą jednostkę?</summary>
+    <div class="a">Haversine (<code>Coordinates.java:7-15</code>), sortowanie w iteratorze (<code>NearestUnitIterator.java:16</code>).</div></details>
+
+  <details><summary>Co, jak zabraknie samochodów w jednostce?</summary>
+    <div class="a"><code>FireUnit.update</code> wysyła tyle, ile ma wolnych. Zdarzenie nadal ma braki, więc <code>SKKM</code>
+    powiadamia następną jednostkę z kolejki (<code>SKKM.java:40-42</code>).</div></details>
+
+  <details><summary>Co, jak zabraknie w całym mieście?</summary>
+    <div class="a"><code>SKKM.java:43-45</code> wypisuje, ile samochodów brakuje. Zdarzenia nie ma w kolejce, bo treść tego nie opisuje.</div></details>
+
+  <details><summary>Skąd wiadomo, że to AF?</summary>
+    <div class="a">Generator losuje flagę 5% przy tworzeniu (<code>IncidentGenerator.java:23</code>). Jest ukryta,
+    a <code>Incident.arrive()</code> (<code>Incident.java:21-26</code>) ujawnia ją dopiero po dojeździe i zmienia typ na AF.
+    Wszystkie samochody tego zdarzenia widzą ten sam wynik.</div></details>
+
+  <details><summary>Dlaczego AF jest w enumie, skoro nie jest losowane jako typ?</summary>
+    <div class="a">Treść mówi, że rodzaj zdarzenia to PZ, AF lub MZ. Zdarzenie zmienia typ na AF po dojeździe.</div></details>
+
+  <details><summary>Dlaczego wątki?</summary>
+    <div class="a">Każdy samochód ma własny <code>Thread.sleep</code> (<code>Vehicle.java:36</code>), więc zdarzenia nakładają się w czasie, jak w treści.</div></details>
+
+  <details><summary>Dlaczego kopia listy w iteratorze (linia 15)?</summary>
+    <div class="a">Żeby sortowanie nie zmieniało kolejności w <code>UnitCollection</code>.</div></details>
+</section>
+
+<section id="weak">
+  <h2><span class="n">8</span>Słabe punkty (lepiej znać przed pytaniem)</h2>
+  <ul class="warn">
+    <li>Zdarzenia nie czekają w kolejce, gdy w mieście nie ma samochodów – brakujące po prostu nie jadą.</li>
+    <li><code>NearestUnitStrategy</code> to jedyna strategia kolejności. Warto umieć powiedzieć, jak dodałbyś kolejną.</li>
+    <li><code>notifyAllObservers</code> w <code>SKKM</code> istnieje zgodnie z diagramem z PDF, ale nic go nie wywołuje.</li>
+    <li>Współrzędne jednostek z przeglądów AI w wyszukiwarce (wyjątek: JRG-1, dokładny punkt z map).
+        JRG-4 (20.0396) i SA PSP (20.033) są minimalnie poza prostokątem zdarzeń (max 20.0247).</li>
+    <li><code>Incident.counter</code> (linia 4) nie jest wątkowo bezpieczny, ale zdarzenia tworzy tylko wątek <code>main</code>.</li>
+    <li>Brak testów jednostkowych. Poprawność sprawdzona uruchomieniem (15 zgłoszeń, komplet obsady, AF działa).</li>
+  </ul>
+</section>
+
+<section id="demo">
+  <h2><span class="n">9</span>Co pokazać na żywo</h2>
+  <ol class="steps">
+    <li>Uruchom <code>Main</code> i pokaż log: <code>&gt;&gt; Nowe zgloszenie</code> to <code>SKKM.report</code>,
+        linie <code>ZAJETY - …</code> to zmiany stanu, a <code>… AF</code> pokazuje powrót bez etapu działań.</li>
+    <li>Pokaż <code>diagram_uml.png</code> i wskaż 4 wzorce.</li>
+    <li>Pokaż <code>Coordinates.java:7-15</code> i <code>NearestUnitIterator.java:14-30</code>.</li>
+  </ol>
+</section>
+
+</main>
+</body>
+</html>
