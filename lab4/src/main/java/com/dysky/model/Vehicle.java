@@ -49,10 +49,10 @@ public class Vehicle implements Subject<Vehicle> {
 
     public synchronized void setState(VehicleState newState) {
         this.state = newState;
-        notifyAllObservers(this);
         if (newState.isFree()) {
             incident = null;
         }
+        notifyAllObservers(this);
     }
 
     public synchronized VehicleState getState() { return state; }
