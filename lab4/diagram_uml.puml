@@ -1,0 +1,141 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+' ---------- MODEL ----------
+class Coordinates <<record>> {
+  +lat: double
+  +lon: double
+  +distanceTo(other: Coordinates): double
+}
+
+class BoundingBox {
+  +randomPoint(random: Random): Coordinates
+}
+
+enum IncidentType {
+  PZ
+  MZ
+  AF
+  +getRequiredVehicles(): int
+}
+
+class Incident {
+  -id: int
+  -falseAlarm: boolean
+  -type: IncidentType
+  +arrive(): boolean
+}
+
+class FireUnit {
+  -name: String
+  +update(incident: Incident): void
+}
+
+class Vehicle {
+  -name: String
+  -state: VehicleState
+  +dispatch(incident: Incident): boolean
+  +setState(state: VehicleState): void
+  +isFree(): boolean
+}
+
+' ---------- ITERATOR ----------
+interface "Iterable<FireUnit>" as Aggregate
+class UnitCollection {
+  +add(unit: FireUnit): void
+  +iterator(): Iterator<FireUnit>
+  +nearestFirst(point: Coordinates): Iterator<FireUnit>
+}
+interface "Iterator<FireUnit>" as Iterator {
+  +hasNext(): boolean
+  +next(): FireUnit
+}
+class NearestUnitIterator {
+  +hasNext(): boolean
+  +next(): FireUnit
+}
+
+' ---------- STAN ----------
+interface VehicleState {
+  +getName(): String
+  +isFree(): boolean
+  +execute(vehicle: Vehicle): void
+}
+class FreeState
+class EnRouteState
+class AtSceneState
+class ReturningState
+
+' ---------- STRATEGIA ----------
+interface DispatchStrategy {
+  +order(incident: Incident, units: UnitCollection): Iterator<FireUnit>
+}
+class NearestUnitStrategy
+
+interface TimeStrategy {
+  +getMillis(): long
+}
+class RandomTime
+
+' ---------- OBSERWATOR ----------
+interface "Subject<T>" as Subject {
+  +addObserver(item: Observer<T>): void
+  +removeObserver(item: Observer<T>): void
+  +notifyObserver(item: Observer<T>, data: T): void
+  +notifyAllObservers(data: T): void
+}
+interface "Observer<T>" as Observer {
+  +update(data: T): void
+}
+class ConsoleLogger
+
+' ---------- SYMULACJA ----------
+class IncidentGenerator {
+  +next(): Incident
+}
+class SKKM {
+  -observers: List<Observer<Incident>>
+  +setStrategy(s: DispatchStrategy): void
+  +report(incident: Incident): void
+}
+class Main
+
+' ---------- RELACJE ----------
+Incident --> IncidentType
+Incident --> Coordinates
+FireUnit --> Coordinates
+FireUnit "1" *-- "5" Vehicle
+UnitCollection "1" o-- "*" FireUnit
+UnitCollection ..|> Aggregate
+UnitCollection ..> NearestUnitIterator : <<create>>
+NearestUnitIterator ..|> Iterator
+
+Vehicle --> VehicleState : state
+Vehicle --> TimeStrategy : travelTime, workTime
+FreeState ..|> VehicleState
+EnRouteState ..|> VehicleState
+AtSceneState ..|> VehicleState
+ReturningState ..|> VehicleState
+
+SKKM --> DispatchStrategy : strategy
+SKKM --> UnitCollection
+NearestUnitStrategy ..|> DispatchStrategy
+NearestUnitStrategy ..> UnitCollection : nearestFirst()
+FireUnit ..> Incident : update()
+RandomTime ..|> TimeStrategy
+
+' SKKM obserwowany przez jednostki (Subject<Incident> / Observer<Incident>)
+SKKM ..|> Subject
+SKKM "1" o-- "*" FireUnit : observers
+FireUnit ..|> Observer
+
+' Vehicle obserwowany przez logger (Subject<Vehicle> / Observer<Vehicle>)
+Vehicle ..|> Subject
+Vehicle "1" o-- "*" ConsoleLogger : observers
+ConsoleLogger ..|> Observer
+
+IncidentGenerator --> BoundingBox
+IncidentGenerator ..> Incident : <<create>>
+Main ..> SKKM
+Main ..> IncidentGenerator
+@enduml
