@@ -114,26 +114,29 @@
 </section>
 
 <section id="dist">
-  <h2><span class="n">3</span>distanceTo <span class="tag">haversine</span></h2>
-  <p class="file">model/Coordinates.java:7-15</p>
-  <p>Odległość <b>po powierzchni kuli</b> w km. Zwykłe Pitagorasa na stopniach dałoby błąd, bo stopień długości
-  geograficznej jest krótszy niż stopień szerokości.</p>
+  <h2><span class="n">3</span>distanceTo <span class="tag">euklidesowa</span></h2>
+  <p class="file">model/Coordinates.java:7-12</p>
+  <p>Odległość w km liczona <b>Pitagorasem na płaszczyźnie</b> (aproksymacja równoprostokątna). Różnicę długości
+  geograficznej mnożymy przez cos(szerokości), bo stopień długości jest krótszy niż stopień szerokości.</p>
   <table>
     <tr><th>Linia</th><th>Co robi</th></tr>
     <tr><td class="ln">8</td><td><code>r = 6371.0</code> – promień Ziemi w km</td></tr>
-    <tr><td class="ln">9</td><td><code>dLat</code> – różnica szerokości w radianach</td></tr>
-    <tr><td class="ln">10</td><td><code>dLon</code> – różnica długości w radianach</td></tr>
-    <tr><td class="ln">11-13</td><td><code>a = sin²(dLat/2) + cos(lat1)·cos(lat2)·sin²(dLon/2)</code></td></tr>
-    <tr><td class="ln">14</td><td><code>2·r·asin(√a)</code> – wynik w km</td></tr>
+    <tr><td class="ln">9</td><td><code>x = dLon · cos(średnia szerokość)</code> – przesunięcie wschód-zachód w radianach</td></tr>
+    <tr><td class="ln">10</td><td><code>y = dLat</code> – przesunięcie północ-południe w radianach</td></tr>
+    <tr><td class="ln">11</td><td><code>r·√(x²+y²)</code> – wynik w km</td></tr>
   </table>
   <p><code>this</code> to punkt A, <code>other</code> to punkt B. Metodę woła <code>NearestUnitIterator</code>
-  (linia 16) z punktem zdarzenia jako argumentem. Dla Krakowa wynik jest dokładny do metrów.</p>
+  (linia 16) z punktem zdarzenia jako argumentem. Na dystansach rzędu kilkudziesięciu km różnica względem
+  haversine to ułamki procenta, więc dla Krakowa w zupełności wystarcza.</p>
 </section>
 
 <section id="iter">
   <h2><span class="n">4</span>Iterator</h2>
 
   <h3>Aggregate – <code>UnitCollection</code> <span class="file">model/UnitCollection.java</span></h3>
+  <p><b>Zadanie:</b> przechowuje wszystkie jednostki straży i daje do nich dostęp bez ujawniania, że w środku jest
+  zwykła lista. <b>Wypełnia ją</b> <code>Main.java:24-34</code>: tworzy pustą kolekcję i dodaje kolejne jednostki
+  przez <code>add()</code>. Potem trafia do <code>SKKM</code> (konstruktor, <code>Main.java:50</code>).</p>
   <table>
     <tr><th>Linia</th><th>Co robi</th></tr>
     <tr><td class="ln">8</td><td><code>implements Iterable&lt;FireUnit&gt;</code> – działa <code>for (FireUnit u : units)</code> (np. <code>SKKM.java:27</code>)</td></tr>
@@ -142,6 +145,10 @@
   </table>
 
   <h3>ConcreteIterator – <code>NearestUnitIterator</code> <span class="file">model/NearestUnitIterator.java</span></h3>
+  <p><b>Zadanie:</b> oddaje jednostki jedna po drugiej, od najbliższej do najdalszej względem miejsca zdarzenia.
+  <b>Wypełnia go</b> konstruktor (linie 14-17): bierze listę jednostek z <code>UnitCollection</code>, robi kopię
+  i sortuje ją po odległości. Tworzy go <code>UnitCollection.nearestFirst()</code> dla każdego nowego zdarzenia,
+  więc iterator jest jednorazowy.</p>
   <table>
     <tr><th>Linia</th><th>Co robi</th></tr>
     <tr><td class="ln">10</td><td><code>implements Iterator&lt;FireUnit&gt;</code></td></tr>
@@ -163,6 +170,11 @@
   <p>Cykl: <code>Free → EnRoute → AtScene → Returning → Free</code>. Interfejs <code>VehicleState</code>:
   <code>getName()</code>, <code>isFree()</code>, <code>execute(vehicle)</code>. Kontekstem jest <code>Vehicle.setState()</code>
   (<code>Vehicle.java:50-56</code>).</p>
+  <p><b>Zadanie:</b> samochód zachowuje się inaczej zależnie od tego, na jakim etapie jest, a każdy etap to osobna
+  klasa z własnym czasem oczekiwania i następnym krokiem. <b>Kto zmienia stany:</b> samochód startuje jako
+  <code>FreeState</code> (<code>Vehicle.java:20</code>), <code>dispatch()</code> przełącza go na <code>EnRouteState</code>
+  (linia 35), a dalej każdy stan sam wywołuje <code>setState()</code> z następnym. Pętla <code>drive()</code>
+  (linie 40-48) działa w osobnym wątku i woła <code>execute()</code>, aż samochód znów będzie wolny.</p>
   <table>
     <tr><th>Plik : linie</th><th>Zachowanie</th></tr>
     <tr><td class="ln">EnRouteState.java:15-20</td><td>czeka 0–3 s (15), <code>incident.arrive()</code> (16); AF → <code>Returning</code> (17), inaczej <code>AtScene</code> (19)</td></tr>
@@ -172,6 +184,11 @@
   <p>Tylko <code>FreeState</code> ma <code>isFree() == true</code> – stąd reguła „tylko wolne jadą" (<code>Vehicle.java:31</code>).</p>
 
   <h3>Strategia <span class="tag">dwa miejsca</span></h3>
+  <p><b>Zadanie:</b> wydzielić zmienny algorytm za interfejs, żeby dało się go podmienić bez ruszania reszty kodu.
+  Pierwsza strategia (<code>DispatchStrategy</code>) mówi, w jakiej kolejności <code>SKKM</code> pyta jednostki,
+  a druga (<code>TimeStrategy</code>) ile trwa dojazd i praca. <b>Kto je wybiera:</b> <code>Main.java:20-21</code>
+  tworzy dwie strategie czasu i przekazuje je jednostkom, a <code>Main.java:50</code> daje <code>SKKM</code>
+  <code>NearestUnitStrategy</code>. Później można ją podmienić przez <code>setStrategy()</code>.</p>
   <table>
     <tr><th>Co</th><th>Gdzie</th></tr>
     <tr><td>Kolejność jednostek</td><td><code>DispatchStrategy.java:10-12</code>, implementacja <code>NearestUnitStrategy.java:12-14</code></td></tr>
@@ -180,6 +197,12 @@
   </table>
 
   <h3>Obserwator <span class="tag">dwa układy</span></h3>
+  <p><b>Zadanie:</b> podmiot rozsyła informację o zmianie, a nie zna konkretnych odbiorców, bo widzi tylko interfejs
+  <code>Observer</code>. <b>Kto się rejestruje:</b> jednostki zapisuje u <code>SKKM</code> jego konstruktor
+  (<code>SKKM.java:27-29</code>), a <code>ConsoleLogger</code> podpina do każdego samochodu <code>Main.java:36-42</code>
+  przez <code>addObserver()</code>. Powiadomienia idą w dwie strony: <code>SKKM.report()</code> (linia 41) woła
+  <code>notifyObserver</code> dla zdarzenia, a <code>Vehicle.setState()</code> woła <code>notifyAllObservers</code>
+  przy każdej zmianie stanu.</p>
   <p><b>1) <code>SKKM</code> (podmiot) → <code>FireUnit</code> (obserwatorzy)</b> – zgodnie z treścią zadania.</p>
   <table>
     <tr><th>Linie</th><th>Co robi</th></tr>
@@ -219,7 +242,7 @@
     Dwa wątki nie mogą zająć tego samego samochodu.</div></details>
 
   <details><summary>Jak liczysz najbliższą jednostkę?</summary>
-    <div class="a">Haversine (<code>Coordinates.java:7-15</code>), sortowanie w iteratorze (<code>NearestUnitIterator.java:16</code>).</div></details>
+    <div class="a">Odległość euklidesowa z korektą na szerokość geograficzną (<code>Coordinates.java:7-12</code>), sortowanie w iteratorze (<code>NearestUnitIterator.java:16</code>).</div></details>
 
   <details><summary>Co, jak zabraknie samochodów w jednostce?</summary>
     <div class="a"><code>FireUnit.update</code> wysyła tyle, ile ma wolnych. Zdarzenie nadal ma braki, więc <code>SKKM</code>
