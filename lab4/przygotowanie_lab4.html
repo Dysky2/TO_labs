@@ -249,8 +249,8 @@
     <li>Zdarzenia nie czekają w kolejce, gdy w mieście nie ma samochodów – brakujące po prostu nie jadą.</li>
     <li><code>NearestUnitStrategy</code> to jedyna strategia kolejności. Warto umieć powiedzieć, jak dodałbyś kolejną.</li>
     <li><code>notifyAllObservers</code> w <code>SKKM</code> istnieje zgodnie z diagramem z PDF, ale nic go nie wywołuje.</li>
-    <li>Współrzędne jednostek z przeglądów AI w wyszukiwarce (wyjątek: JRG-1, dokładny punkt z map).
-        JRG-4 (20.0396) i SA PSP (20.033) są minimalnie poza prostokątem zdarzeń (max 20.0247).</li>
+    <li>Współrzędne jednostek (JRG-1 do JRG-7, SA PSP, Skawina) to punkty skopiowane z map. LSP Balice to punkt przybliżony (lotnisko, bez dokładnej lokalizacji jednostki).
+        SA PSP (20.033) jest minimalnie poza prostokątem zdarzeń (max 20.0247).</li>
     <li><code>Incident.counter</code> (linia 4) nie jest wątkowo bezpieczny, ale zdarzenia tworzy tylko wątek <code>main</code>.</li>
     <li>Brak testów jednostkowych. Poprawność sprawdzona uruchomieniem (15 zgłoszeń, komplet obsady, AF działa).</li>
   </ul>
