@@ -74,6 +74,7 @@
   <a href="#qa">7. Pytania</a>
   <a href="#weak">8. Słabe punkty</a>
   <a href="#demo">9. Demo</a>
+  <a href="#mistakes">10. Pomyłki</a>
 </div></nav>
 
 <main>
@@ -275,7 +276,7 @@
     <li>Współrzędne jednostek (JRG-1 do JRG-7, SA PSP, Skawina) to punkty skopiowane z map. LSP Balice to punkt przybliżony (lotnisko, bez dokładnej lokalizacji jednostki).
         SA PSP (20.033) jest minimalnie poza prostokątem zdarzeń (max 20.0247).</li>
     <li><code>Incident.counter</code> (linia 4) nie jest wątkowo bezpieczny, ale zdarzenia tworzy tylko wątek <code>main</code>.</li>
-    <li>Brak testów jednostkowych. Poprawność sprawdzona uruchomieniem (15 zgłoszeń, komplet obsady, AF działa).</li>
+    <li>Brak testów jednostkowych. Poprawność sprawdzona uruchomieniem (25 zgłoszeń, komplet obsady, AF działa).</li>
   </ul>
 </section>
 
@@ -285,8 +286,37 @@
     <li>Uruchom <code>Main</code> i pokaż log: <code>&gt;&gt; Nowe zgloszenie</code> to <code>SKKM.report</code>,
         linie <code>ZAJETY - …</code> to zmiany stanu, a <code>… AF</code> pokazuje powrót bez etapu działań.</li>
     <li>Pokaż <code>diagram_uml.png</code> i wskaż 4 wzorce.</li>
-    <li>Pokaż <code>Coordinates.java:7-15</code> i <code>NearestUnitIterator.java:14-30</code>.</li>
+    <li>Pokaż <code>Coordinates.java:7-12</code> i <code>NearestUnitIterator.java:14-30</code>.</li>
   </ol>
+</section>
+
+<section id="mistakes">
+  <h2><span class="n">10</span>Najczęstsze pomyłki na ustnym</h2>
+  <p>Prowadzący prosi o pokazanie w kodzie: odpal program, pokaż liczenie odległości, pokaż Iterator, pokaż Stan.
+  Pamiątki (Memento) w lab4 nie ma, była w lab3.</p>
+  <ul class="warn">
+    <li><b>Po co <code>cos</code> w <code>distanceTo</code>?</b> Stopień długości geograficznej jest krótszy niż stopień szerokości
+        (w Krakowie około 71 km zamiast 111 km). Cosinus średniej szerokości skraca różnicę długości do właściwej skali.
+        Bez niego wschód-zachód byłby zawyżony o około 50%.</li>
+    <li><b><code>r = 6371.0</code></b> to promień Ziemi w km. Zamienia wynik z radianów na kilometry. To nie współrzędna biegunowa.</li>
+    <li><b>Iterator – kto jest kim:</b> kolekcja to <code>UnitCollection</code> (implementuje <code>Iterable&lt;FireUnit&gt;</code>),
+        konkretny iterator to <code>NearestUnitIterator</code>, a <code>FireUnit</code> to tylko element, który iterator oddaje.
+        <code>nearestFirst</code> zwraca cały iterator, a nie najbliższą jednostkę.</li>
+    <li><b>Cały obieg Iteratora jednym ciągiem:</b> <code>SKKM.report()</code> woła <code>strategy.order(incident, units)</code>,
+        <code>NearestUnitStrategy</code> woła <code>units.nearestFirst(lokalizacja zdarzenia)</code>,
+        <code>UnitCollection</code> tworzy <code>NearestUnitIterator</code>, który kopiuje listę i sortuje ją po odległości.
+        <code>SKKM</code> widzi tylko <code>Iterator</code>.</li>
+    <li><b>Fałszywy alarm (AF)</b> rozstrzyga się w <code>EnRouteState</code> (<code>incident.arrive()</code>), a nie w <code>AtSceneState</code>.
+        AF idzie od razu do <code>Returning</code>. <code>AtScene</code> tylko czeka 5–25 s.</li>
+    <li><b>Stan – komplet odpowiedzi:</b> interfejs <code>VehicleState</code> ma trzy metody: <code>getName()</code>, <code>isFree()</code>
+        i <code>execute(vehicle)</code>. Kontekstem jest <code>Vehicle</code> (<code>setState</code>, linie 50-56). Z zewnątrz tylko
+        <code>dispatch()</code> przełącza <code>Free → EnRoute</code>, dalej każdy stan sam woła <code>setState()</code> z następnym.</li>
+    <li><b><code>synchronized</code></b> nie ma nic wspólnego z powiadamianiem obserwatorów. Chroni sprawdzenie „czy wolny, to wyślij”
+        w <code>dispatch</code> przed race condition, w którym ten sam samochód zostałby zadysponowany dwa razy.</li>
+    <li><b>Nowa strategia (np. PZ → najwięcej wolnych samochodów):</b> dodajesz nową klasę implementującą <code>DispatchStrategy</code>
+        (plus metodę z liczbą wolnych samochodów w <code>FireUnit</code>). Nie ruszasz <code>SKKM.report()</code>, <code>Vehicle</code>
+        ani stanów. Warunek „tylko dla PZ” sprawdza sama strategia po <code>incident.getType()</code> albo <code>setStrategy()</code>.</li>
+  </ul>
 </section>
 
 </main>
