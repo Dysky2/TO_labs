@@ -13,6 +13,11 @@ public class BoundingBox {
         this.maxLon = Math.max(a.lon(), b.lon());
     }
 
+    public double getMinLat() { return minLat; }
+    public double getMaxLat() { return maxLat; }
+    public double getMinLon() { return minLon; }
+    public double getMaxLon() { return maxLon; }
+
     public Coordinates randomPoint(Random random) {
         return new Coordinates(
                 minLat + random.nextDouble() * (maxLat - minLat),

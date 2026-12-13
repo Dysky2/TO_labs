@@ -67,7 +67,8 @@
 <nav><div class="in">
   <a href="#idea">1. Idea</a>
   <a href="#flow">2. Przepływ</a>
-  <a href="#dist">3. distanceTo</a>
+  <a href="#dist">3. Haversine</a>
+  <a href="#ui">3b. UI</a>
   <a href="#iter">4. Iterator</a>
   <a href="#patterns">5. Wzorce</a>
   <a href="#solid">6. SOLID</a>
@@ -115,20 +116,42 @@
 </section>
 
 <section id="dist">
-  <h2><span class="n">3</span>distanceTo <span class="tag">euklidesowa</span></h2>
-  <p class="file">model/Coordinates.java:7-12</p>
-  <p>Odległość w km liczona <b>Pitagorasem na płaszczyźnie</b> (aproksymacja równoprostokątna). Różnicę długości
-  geograficznej mnożymy przez cos(szerokości), bo stopień długości jest krótszy niż stopień szerokości.</p>
+  <h2><span class="n">3</span>distanceTo <span class="tag">haversine</span></h2>
+  <p class="file">model/Coordinates.java:9-19</p>
+  <p>Odległość w km liczona <b>wzorem haversine</b> – najkrótsza droga po powierzchni kuli (Ziemi), a nie linia prosta
+  na płaszczyźnie. Kąty muszą być w radianach, dlatego wszystko idzie przez <code>Math.toRadians</code>.</p>
+<pre><code>a = sin²(Δφ/2) + cos φ1 · cos φ2 · sin²(Δλ/2)
+c = 2 · atan2(√a, √(1−a))
+d = R · c          (R = 6371 km)</code></pre>
   <table>
     <tr><th>Linia</th><th>Co robi</th></tr>
-    <tr><td class="ln">8</td><td><code>r = 6371.0</code> – promień Ziemi w km</td></tr>
-    <tr><td class="ln">9</td><td><code>x = dLon · cos(średnia szerokość)</code> – przesunięcie wschód-zachód w radianach</td></tr>
-    <tr><td class="ln">10</td><td><code>y = dLat</code> – przesunięcie północ-południe w radianach</td></tr>
-    <tr><td class="ln">11</td><td><code>r·√(x²+y²)</code> – wynik w km</td></tr>
+    <tr><td class="ln">6</td><td><code>EARTH_RADIUS_KM = 6371.0</code> – promień Ziemi w km</td></tr>
+    <tr><td class="ln">10-11</td><td><code>phi1</code>, <code>phi2</code> – szerokości obu punktów w radianach (φ)</td></tr>
+    <tr><td class="ln">12-13</td><td><code>dPhi</code>, <code>dLambda</code> – różnica szerokości (Δφ) i długości (Δλ) w radianach</td></tr>
+    <tr><td class="ln">15-16</td><td><code>a</code> – „haversine” kąta środkowego między punktami (liczba z zakresu 0..1)</td></tr>
+    <tr><td class="ln">17</td><td><code>c</code> – kąt środkowy w radianach</td></tr>
+    <tr><td class="ln">18</td><td><code>R · c</code> – długość łuku, czyli wynik w km</td></tr>
   </table>
   <p><code>this</code> to punkt A, <code>other</code> to punkt B. Metodę woła <code>NearestUnitIterator</code>
-  (linia 16) z punktem zdarzenia jako argumentem. Na dystansach rzędu kilkudziesięciu km różnica względem
-  haversine to ułamki procenta, więc dla Krakowa w zupełności wystarcza.</p>
+  (linia 16) z punktem zdarzenia jako argumentem, a UI – do wypisania odległości do najbliższej jednostki.
+  Sprawdzenie: Rynek Kraków → PKiN Warszawa daje 252,5 km, JRG-1 → JRG-2 daje 3,0 km.</p>
+</section>
+
+<section id="ui">
+  <h2><span class="n">3b</span>UI (Swing)</h2>
+  <p class="file">ui/SimulationWindow.java, ui/MapPanel.java</p>
+  <ul>
+    <li><b>Mapa</b> (<code>MapPanel</code>) – prostokąt zdarzeń, jednostki (kwadrat, kolor: zielony = wszystkie wolne,
+        pomarańczowy = część, czerwony = żaden; podpis <code>wolne/5</code>), zdarzenia (czerwone PZ, niebieskie MZ, szare AF)
+        i przerywane linie jednostka → zdarzenie dla każdego zajętego samochodu.</li>
+    <li><b>Losowanie</b> – od startu okna osobny wątek (<code>startGenerating()</code>) co 2,5 s bierze
+        <code>generator.next()</code> i zgłasza zdarzenie do <code>SKKM</code>. Nic nie trzeba klikać.</li>
+    <li><b>Pasek u góry</b> – liczba wolnych samochodów (x / 50).</li>
+    <li><b>Log</b> – jedno zgłoszenie = jedna linia, np. <code>#13 MZ: JRG-7 ×1 (4,8 km), JRG SA PSP ×1 (5,6 km)</code>: jednostki, które wysłały wozy (od najbliższej), ile wozów i odległość haversine. Gdy najbliższa ma za mało wolnych, widać dokładanie z następnej; gdy w całym mieście brak – <code>[brakuje n]</code>.</li>
+  </ul>
+  <p><b>Wzorzec:</b> <code>SimulationWindow</code> implementuje <code>Observer&lt;Vehicle&gt;</code> i jest podpięty do każdego
+  samochodu, tak samo jak <code>ConsoleLogger</code>. Samochody zmieniają stan w swoich wątkach, więc <code>update()</code>
+  tylko wrzuca odświeżenie do wątku Swinga przez <code>SwingUtilities.invokeLater</code> – Swing nie jest wątkowo bezpieczny.</p>
 </section>
 
 <section id="iter">
@@ -243,7 +266,7 @@
     Dwa wątki nie mogą zająć tego samego samochodu.</div></details>
 
   <details><summary>Jak liczysz najbliższą jednostkę?</summary>
-    <div class="a">Odległość euklidesowa z korektą na szerokość geograficzną (<code>Coordinates.java:7-12</code>), sortowanie w iteratorze (<code>NearestUnitIterator.java:16</code>).</div></details>
+    <div class="a">Wzorem haversine – odległość po powierzchni kuli o promieniu 6371 km (<code>Coordinates.java:9-19</code>), sortowanie w iteratorze (<code>NearestUnitIterator.java:16</code>).</div></details>
 
   <details><summary>Co, jak zabraknie samochodów w jednostce?</summary>
     <div class="a"><code>FireUnit.update</code> wysyła tyle, ile ma wolnych. Zdarzenie nadal ma braki, więc <code>SKKM</code>
@@ -283,10 +306,10 @@
 <section id="demo">
   <h2><span class="n">9</span>Co pokazać na żywo</h2>
   <ol class="steps">
-    <li>Uruchom <code>Main</code> i pokaż log: <code>&gt;&gt; Nowe zgloszenie</code> to <code>SKKM.report</code>,
+    <li>Uruchom <code>Main</code> – otwiera się okno, zdarzenia losują się same co 2,5 s. Pokaż linie jednostka→zdarzenie i log z odległościami. W konsoli: <code>&gt;&gt; Nowe zgloszenie</code> to <code>SKKM.report</code>,
         linie <code>ZAJETY - …</code> to zmiany stanu, a <code>… AF</code> pokazuje powrót bez etapu działań.</li>
     <li>Pokaż <code>diagram_uml.png</code> i wskaż 4 wzorce.</li>
-    <li>Pokaż <code>Coordinates.java:7-12</code> i <code>NearestUnitIterator.java:14-30</code>.</li>
+    <li>Pokaż <code>Coordinates.java:9-19</code> (haversine) i <code>NearestUnitIterator.java:14-30</code>.</li>
   </ol>
 </section>
 
@@ -295,10 +318,11 @@
   <p>Prowadzący prosi o pokazanie w kodzie: odpal program, pokaż liczenie odległości, pokaż Iterator, pokaż Stan.
   Pamiątki (Memento) w lab4 nie ma, była w lab3.</p>
   <ul class="warn">
-    <li><b>Po co <code>cos</code> w <code>distanceTo</code>?</b> Stopień długości geograficznej jest krótszy niż stopień szerokości
-        (w Krakowie około 71 km zamiast 111 km). Cosinus średniej szerokości skraca różnicę długości do właściwej skali.
-        Bez niego wschód-zachód byłby zawyżony o około 50%.</li>
-    <li><b><code>r = 6371.0</code></b> to promień Ziemi w km. Zamienia wynik z radianów na kilometry. To nie współrzędna biegunowa.</li>
+    <li><b>Po co <code>cos φ1 · cos φ2</code> w haversine?</b> Stopień długości geograficznej jest krótszy niż stopień szerokości
+        (w Krakowie około 71 km zamiast 111 km) i maleje w stronę biegunów. Cosinusy szerokości skalują różnicę długości do właściwej wielkości.</li>
+    <li><b>Dlaczego haversine, a nie Pitagoras?</b> Ziemia jest kulą – Pitagoras na stopniach daje złe wyniki (stopnie lon i lat mają różne długości),
+        a haversine liczy długość łuku po kuli. <code>atan2</code> zamiast <code>asin</code> jest stabilniejszy numerycznie.</li>
+    <li><b><code>EARTH_RADIUS_KM = 6371.0</code></b> to promień Ziemi w km. Zamienia kąt środkowy (radiany) na kilometry. To nie współrzędna biegunowa.</li>
     <li><b>Iterator – kto jest kim:</b> kolekcja to <code>UnitCollection</code> (implementuje <code>Iterable&lt;FireUnit&gt;</code>),
         konkretny iterator to <code>NearestUnitIterator</code>, a <code>FireUnit</code> to tylko element, który iterator oddaje.
         <code>nearestFirst</code> zwraca cały iterator, a nie najbliższą jednostkę.</li>

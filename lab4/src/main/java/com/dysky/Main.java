@@ -11,12 +11,12 @@ import com.dysky.simulation.SKKM;
 import com.dysky.strategy.NearestUnitStrategy;
 import com.dysky.strategy.RandomTime;
 import com.dysky.strategy.TimeStrategy;
+import com.dysky.ui.SimulationWindow;
+
+import javax.swing.SwingUtilities;
 
 public class Main {
-    private static final int INCIDENTS = 25;          // ile zdarzeń wylosować
-    private static final long INTERVAL_MS = 2500;     // odstęp między zgłoszeniami
-
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) {
         TimeStrategy travelTime = new RandomTime(0, 3);   // dojazd / powrót: 0-3 s
         TimeStrategy workTime = new RandomTime(5, 25);    // działania: 5-25 s
 
@@ -49,9 +49,7 @@ public class Main {
         IncidentGenerator generator = new IncidentGenerator(krakow);
         SKKM skkm = new SKKM(units, new NearestUnitStrategy());
 
-        for (int i = 0; i < INCIDENTS; i++) {
-            skkm.report(generator.next());
-            Thread.sleep(INTERVAL_MS);
-        }
+        // Proste UI (Swing); okno samo jest obserwatorem samochodów
+        SwingUtilities.invokeLater(() -> new SimulationWindow(units, skkm, generator, krakow).setVisible(true));
     }
 }
